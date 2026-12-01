@@ -243,6 +243,7 @@ Bot'un **"Embed"** sekmesinden kodu kopyalayın ve sitenizin `</body>` etiketind
 | `/api/admin/bots/{id}/sources` | GET | Veri kaynaklarını listele |
 | `/api/chat/` | POST | Mesaj gönder |
 | `/api/admin/ollama/models` | GET | Mevcut Ollama modellerini listele |
+| `/api/admin/translate` | POST | Metinleri otomatik çevir |
 | `/api/admin/ollama/health` | GET | Ollama durumu |
 | `/widget/chatbot.js` | GET | Embed widget script |
 | `/widget/config/{bot_id}` | GET | Widget konfigürasyonu |
@@ -264,7 +265,7 @@ Bot'un **"Embed"** sekmesinden kodu kopyalayın ve sitenizin `</body>` etiketind
 │   │   └── widget.py             # Widget sunucu
 │   ├── services/
 │   │   ├── ollama_service.py     # Ollama LLM entegrasyonu
-│   │   ├── rag_service.py        # RAG pipeline (JSON tabanlı)
+│   │   ├── rag_service.py        # RAG pipeline (SQLite FTS5)
 │   │   ├── db_connector.py       # MySQL/PostgreSQL/SQLite bağlayıcı
 │   │   ├── file_processor.py     # PDF/CSV/TXT/DOCX/JSON işleyici
 │   │   ├── sector_templates.py   # 10 sektör şablonu
