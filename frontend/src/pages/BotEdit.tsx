@@ -2,9 +2,13 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
   Database, MessageSquare, Code, Save, ArrowLeft,
-  CheckCircle, Settings, Cpu, Palette
+  CheckCircle, Settings, Cpu, Loader2, Languages
 } from "lucide-react";
 import { api } from "../api";
+
+const LANG_LABELS: Record<string, string> = {
+  tr: "Türkçe", en: "English", de: "Deutsch", fr: "Français",
+};
 
 export default function BotEdit() {
   const { id } = useParams<{ id: string }>();
@@ -12,6 +16,7 @@ export default function BotEdit() {
   const [models, setModels] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [translating, setTranslating] = useState(false);
   const [activeTab, setActiveTab] = useState<"general" | "prompt" | "model">("general");
 
   useEffect(() => {
@@ -20,6 +25,36 @@ export default function BotEdit() {
       api.ollamaModels().then(setModels).catch(() => {});
     }
   }, [id]);
+
+  async function handleLanguageChange(newLang: string) {
+    if (!bot || newLang === bot.language) return;
+
+    const oldLang = bot.language;
+    setBot({ ...bot, language: newLang });
+    setTranslating(true);
+
+    try {
+      const textsToTranslate: Record<string, string> = {};
+      if (bot.welcome_message?.trim()) textsToTranslate.welcome_message = bot.welcome_message;
+      if (bot.system_prompt?.trim()) textsToTranslate.system_prompt = bot.system_prompt;
+
+      if (Object.keys(textsToTranslate).length === 0) {
+        setTranslating(false);
+        return;
+      }
+
+      const translated = await api.translate(textsToTranslate, newLang);
+      setBot((prev: any) => ({
+        ...prev,
+        welcome_message: translated.welcome_message || prev.welcome_message,
+        system_prompt: translated.system_prompt || prev.system_prompt,
+      }));
+    } catch {
+      // Translation failed, keep original text
+    } finally {
+      setTranslating(false);
+    }
+  }
 
   async function handleSave() {
     if (!id || !bot) return;
@@ -92,6 +127,19 @@ export default function BotEdit() {
         </div>
       </div>
 
+      {/* Translation Banner */}
+      {translating && (
+        <div className="flex items-center gap-3 p-4 bg-indigo-50 border border-indigo-200 rounded-xl mb-6 animate-slide-up">
+          <Loader2 className="w-5 h-5 text-indigo-600 animate-spin shrink-0" />
+          <div>
+            <p className="text-sm font-medium text-indigo-800">
+              Çevriliyor — {LANG_LABELS[bot.language] || bot.language}
+            </p>
+            <p className="text-xs text-indigo-600">Karşılama mesajı ve sistem promptu çevriliyor...</p>
+          </div>
+        </div>
+      )}
+
       {/* Tabs */}
       <div className="flex gap-1 p-1 bg-white rounded-xl border border-slate-200/80 shadow-sm mb-6">
         {tabs.map((tab) => (
@@ -125,19 +173,34 @@ export default function BotEdit() {
             </div>
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-2">Karşılama Mesajı</label>
-              <input
-                type="text"
-                value={bot.welcome_message}
-                onChange={(e) => setBot({ ...bot, welcome_message: e.target.value })}
-                className="w-full border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm"
-              />
+              <div className="relative">
+                <input
+                  type="text"
+                  value={bot.welcome_message}
+                  onChange={(e) => setBot({ ...bot, welcome_message: e.target.value })}
+                  disabled={translating}
+                  className="w-full border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm disabled:bg-slate-50 disabled:text-slate-400"
+                />
+                {translating && (
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                    <Loader2 className="w-4 h-4 text-indigo-500 animate-spin" />
+                  </div>
+                )}
+              </div>
             </div>
             <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-2">Dil</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">
+                <span className="flex items-center gap-2">
+                  Dil
+                  <Languages className="w-4 h-4 text-indigo-500" />
+                  <span className="text-xs font-normal text-slate-400">— değiştirince tüm metinler otomatik çevrilir</span>
+                </span>
+              </label>
               <select
                 value={bot.language}
-                onChange={(e) => setBot({ ...bot, language: e.target.value })}
-                className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+                onChange={(e) => handleLanguageChange(e.target.value)}
+                disabled={translating}
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none disabled:opacity-60"
               >
                 <option value="tr">🇹🇷 Türkçe</option>
                 <option value="en">🇬🇧 English</option>
@@ -152,12 +215,21 @@ export default function BotEdit() {
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-2">Sistem Promptu</label>
             <p className="text-xs text-slate-400 mb-3">Bot'un davranışını ve kişiliğini belirler</p>
-            <textarea
-              value={bot.system_prompt}
-              onChange={(e) => setBot({ ...bot, system_prompt: e.target.value })}
-              rows={14}
-              className="w-full border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm font-mono leading-relaxed resize-none"
-            />
+            <div className="relative">
+              <textarea
+                value={bot.system_prompt}
+                onChange={(e) => setBot({ ...bot, system_prompt: e.target.value })}
+                disabled={translating}
+                rows={14}
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm font-mono leading-relaxed resize-none disabled:bg-slate-50 disabled:text-slate-400"
+              />
+              {translating && (
+                <div className="absolute top-3 right-3 flex items-center gap-2 bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-lg text-xs font-medium">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  Çevriliyor...
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -205,7 +277,7 @@ export default function BotEdit() {
       <div className="mt-5 flex justify-end">
         <button
           onClick={handleSave}
-          disabled={saving}
+          disabled={saving || translating}
           className={`flex items-center gap-2 px-6 py-3 rounded-xl font-medium text-sm transition-all duration-200 ${
             saved
               ? "bg-emerald-500 text-white shadow-lg shadow-emerald-500/25"

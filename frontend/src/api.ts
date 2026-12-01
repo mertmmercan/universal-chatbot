@@ -48,6 +48,10 @@ export const api = {
   // Widget
   getWidgetCode: (botId: string) => request(`/admin/bots/${botId}/widget-code`),
 
+  // Translate
+  translate: (texts: Record<string, string>, targetLanguage: string) =>
+    request("/admin/translate", { method: "POST", body: JSON.stringify({ texts, target_language: targetLanguage }) }),
+
   // Chat (for preview)
   sendMessage: (botId: string, message: string, sessionId?: string) =>
     request("/chat/", { method: "POST", body: JSON.stringify({ bot_id: botId, message, session_id: sessionId }) }),

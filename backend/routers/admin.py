@@ -170,6 +170,41 @@ async def recommend_model(vram_gb: int = 0):
     return get_recommended_model(vram_gb)
 
 
+LANG_NAMES = {"tr": "Turkish", "en": "English", "de": "German", "fr": "French"}
+
+
+@router.post("/translate")
+async def translate_text(data: dict):
+    texts = data.get("texts", {})
+    target_lang = data.get("target_language", "en")
+    if not texts:
+        return {}
+
+    ollama = OllamaService()
+    if not await ollama.health_check():
+        raise HTTPException(status_code=503, detail="Ollama servisi çalışmıyor")
+
+    lang_name = LANG_NAMES.get(target_lang, target_lang)
+    results = {}
+
+    for key, text in texts.items():
+        if not text or not text.strip():
+            results[key] = text
+            continue
+        prompt = (
+            f"Translate the following text to {lang_name}. "
+            f"Return ONLY the translated text, nothing else. "
+            f"Keep the same tone, formatting, and line breaks.\n\n{text}"
+        )
+        try:
+            translated = await ollama.generate(prompt, system_prompt=f"You are a professional translator. Translate accurately to {lang_name}. Output only the translation.")
+            results[key] = translated.strip()
+        except Exception:
+            results[key] = text
+
+    return results
+
+
 @router.get("/bots/{bot_id}/widget-code")
 async def get_widget_code(bot_id: str, db: AsyncSession = Depends(get_session)):
     bot = await db.get(Bot, bot_id)
