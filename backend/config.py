@@ -11,7 +11,6 @@ class Settings(BaseSettings):
     DATABASE_URL: str = f"sqlite+aiosqlite:///{BASE_DIR / 'database' / 'app.db'}"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "qwen2.5:7b"
-    CHROMA_PERSIST_DIR: str = str(BASE_DIR / "database" / "chroma")
     UPLOAD_DIR: str = str(BASE_DIR / "uploads")
     MAX_UPLOAD_SIZE: int = 50 * 1024 * 1024  # 50MB
     CHUNK_SIZE: int = 500

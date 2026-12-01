@@ -16,7 +16,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ .
 COPY --from=frontend-build /app/frontend/dist /app/../frontend/dist
 
-RUN mkdir -p uploads database/chroma
+RUN mkdir -p uploads database
 
 EXPOSE 8000
 

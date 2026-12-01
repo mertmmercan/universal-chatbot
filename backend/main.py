@@ -12,7 +12,6 @@ from routers import admin, chat, upload, widget
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
-    os.makedirs(settings.CHROMA_PERSIST_DIR, exist_ok=True)
     await init_db()
     yield
 
