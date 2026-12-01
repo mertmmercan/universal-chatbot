@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.env
+*.db
+backend/uploads/
+backend/database/chroma/
+backend/database/rag_data/
+node_modules/
+frontend/dist/
+.vite/
+*.log
+.DS_Store
+Thumbs.db
+venv/
+.venv/
