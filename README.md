@@ -347,4 +347,4 @@ Admin panelinden bot'un rengini, karşılama mesajını, dilini ve widget pozisy
 
 ## Lisans
 
-MIT
+[MIT](LICENSE)
