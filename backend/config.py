@@ -7,7 +7,7 @@ BASE_DIR = Path(__file__).resolve().parent
 class Settings(BaseSettings):
     APP_NAME: str = "Universal Chatbot Platform"
     APP_VERSION: str = "1.0.0"
-    SECRET_KEY: str = "change-this-secret-key-in-production"
+    ADMIN_TOKEN: str = ""
     DATABASE_URL: str = f"sqlite+aiosqlite:///{BASE_DIR / 'database' / 'app.db'}"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "qwen2.5:7b"

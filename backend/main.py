@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import os
 
+from auth import ensure_admin_token
 from config import settings
 from database.db import init_db
 from routers import admin, chat, upload, widget
@@ -11,6 +12,7 @@ from routers import admin, chat, upload, widget
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    ensure_admin_token()
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
     await init_db()
     yield
@@ -25,7 +27,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

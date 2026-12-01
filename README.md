@@ -165,10 +165,12 @@ pip install -r requirements.txt
 
 # .env dosyası oluşturun
 cp .env.example .env
-# .env içinde SECRET_KEY ve model ayarlarını düzenleyin
+# .env içinde ADMIN_TOKEN ve model ayarlarını düzenleyin
 
 uvicorn main:app --reload --port 8000
 ```
+
+> `ADMIN_TOKEN` boş bırakılırsa ilk açılışta rastgele bir anahtar üretilir, `backend/database/admin_token.txt` dosyasına yazılır ve konsola basılır. Admin paneline bu anahtarla giriş yapılır.
 
 ### 3. Frontend (Geliştirme)
 
@@ -183,6 +185,9 @@ Admin panel: `http://localhost:3000`
 ### 4. Docker ile (Önerilen)
 
 ```bash
+# Admin anahtarını proje kökündeki .env dosyasına yazın
+echo "ADMIN_TOKEN=$(python -c 'import secrets; print(secrets.token_urlsafe(32))')" > .env
+
 docker-compose up -d
 
 # İlk çalıştırmada model indirin:
@@ -230,6 +235,8 @@ Bot'un **"Embed"** sekmesinden kodu kopyalayın ve sitenizin `</body>` etiketind
 
 ## API Endpoints
 
+`/api/admin/*`, `/api/upload/` ve `/api/chat/history/*` için `Authorization: Bearer <ADMIN_TOKEN>` başlığı gerekir. Widget'ın kullandığı `/api/chat/`, `/widget/*` ve `/api/health` herkese açıktır.
+
 | Endpoint | Metod | Açıklama |
 |----------|-------|----------|
 | `/api/health` | GET | Sunucu durumu |
@@ -255,6 +262,7 @@ Bot'un **"Embed"** sekmesinden kodu kopyalayın ve sitenizin `</body>` etiketind
 ```
 ├── backend/
 │   ├── main.py                   # FastAPI uygulaması
+│   ├── auth.py                   # Admin token doğrulama
 │   ├── config.py                 # Konfigürasyon (.env desteği)
 │   ├── requirements.txt          # Python bağımlılıkları
 │   ├── .env.example              # Ortam değişkenleri şablonu
@@ -281,6 +289,7 @@ Bot'un **"Embed"** sekmesinden kodu kopyalayın ve sitenizin `</body>` etiketind
 │   │   ├── App.tsx               # Ana uygulama & routing
 │   │   ├── api.ts                # Backend API istemcisi
 │   │   └── pages/
+│   │       ├── Login.tsx         # Admin girişi
 │   │       ├── Dashboard.tsx     # Ana sayfa
 │   │       ├── BotList.tsx       # Bot listesi
 │   │       ├── BotCreate.tsx     # Bot oluşturma
@@ -304,7 +313,7 @@ Bot'un **"Embed"** sekmesinden kodu kopyalayın ve sitenizin `</body>` etiketind
 
 | Değişken | Varsayılan | Açıklama |
 |----------|-----------|----------|
-| `SECRET_KEY` | — | Güvenlik anahtarı (üretimde değiştirin) |
+| `ADMIN_TOKEN` | otomatik üretilir | Admin paneli ve admin API erişim anahtarı |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama sunucu adresi |
 | `OLLAMA_MODEL` | `qwen2.5:7b` | Varsayılan LLM modeli |
 | `DATABASE_URL` | `sqlite+aiosqlite:///...` | Uygulama veritabanı |
@@ -321,7 +330,12 @@ Evet. `qwen2.5:1.5b` modeli CPU üzerinde de çalışır ancak yanıt süresi uz
 Evet. Her bot farklı sektör, renk, dil ve model ile yapılandırılabilir. Her biri kendi veri kaynağına sahiptir.
 
 **Verilerim güvende mi?**
-Tüm veriler kendi sunucunuzda kalır. Ollama local çalışır, hiçbir veri dış servislere gönderilmez.
+Tüm veriler kendi sunucunuzda kalır. Ollama local çalışır, hiçbir veri dış servislere gönderilmez. Admin paneli ve yönetim API'si `ADMIN_TOKEN` ile korunur; bot veya veri kaynağı silindiğinde yüklenen dosyalar ve sohbet geçmişi de silinir.
+
+**Sunucuyu internete açarken nelere dikkat etmeliyim?**
+- Güçlü bir `ADMIN_TOKEN` kullanın ve HTTPS arkasında (ör. Nginx, Caddy) yayınlayın — token düz HTTP'de açık metin gider.
+- Ollama portunu (11434) dışarı açmayın.
+- `/api/chat/` herkese açıktır; yoğun trafik bekliyorsanız reverse proxy'de rate limit tanımlayın.
 
 **Hangi dosya formatlarını yükleyebilirim?**
 PDF, CSV, TXT, DOCX ve JSON formatları desteklenir.

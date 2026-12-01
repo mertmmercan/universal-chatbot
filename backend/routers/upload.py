@@ -1,15 +1,17 @@
+import json
 import os
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from auth import require_admin
 from database.db import get_session, Bot, DataSource
 from models.schemas import FileUploadResponse
 from services.file_processor import FileProcessor
 from services.rag_service import RAGService
 from config import settings
 
-router = APIRouter(prefix="/api/upload", tags=["upload"])
+router = APIRouter(prefix="/api/upload", tags=["upload"], dependencies=[Depends(require_admin)])
 file_processor = FileProcessor()
 
 _rag_service = None
@@ -61,7 +63,7 @@ async def upload_file(
             bot_id=bot_id,
             source_type="file",
             name=file.filename,
-            config=f'{{"path": "{file_path}", "original_name": "{file.filename}"}}',
+            config=json.dumps({"path": file_path, "original_name": file.filename}, ensure_ascii=False),
             chunks_count=count,
         )
         db.add(source)

@@ -2,8 +2,11 @@ __pycache__/
 *.pyc
 .env
 *.db
+*.db-wal
+*.db-shm
+*.db-journal
 backend/uploads/
-backend/database/rag.db
+backend/database/admin_token.txt
 node_modules/
 frontend/dist/
 .vite/

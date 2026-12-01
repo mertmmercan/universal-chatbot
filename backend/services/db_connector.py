@@ -1,26 +1,29 @@
 import json
 from sqlalchemy import create_engine, text, inspect
+from sqlalchemy.engine import URL
 
 
 class DBConnector:
-    SUPPORTED_TYPES = {
-        "mysql": "mysql+pymysql://{user}:{password}@{host}:{port}/{database}",
-        "postgresql": "postgresql+psycopg2://{user}:{password}@{host}:{port}/{database}",
-        "sqlite": "sqlite:///{database}",
+    DRIVERS = {
+        "mysql": "mysql+pymysql",
+        "postgresql": "postgresql+psycopg2",
+        "sqlite": "sqlite",
     }
 
     def __init__(self, db_type: str, host: str = "", port: int = 0,
                  database: str = "", username: str = "", password: str = ""):
         self.db_type = db_type
-        if db_type not in self.SUPPORTED_TYPES:
+        if db_type not in self.DRIVERS:
             raise ValueError(f"Desteklenmeyen veritabanı: {db_type}")
 
-        url_template = self.SUPPORTED_TYPES[db_type]
-        self.url = url_template.format(
-            user=username, password=password,
-            host=host, port=port, database=database,
-        )
-        self.engine = create_engine(self.url)
+        if db_type == "sqlite":
+            url = URL.create("sqlite", database=database)
+        else:
+            url = URL.create(
+                self.DRIVERS[db_type], username=username, password=password,
+                host=host, port=port or None, database=database,
+            )
+        self.engine = create_engine(url)
 
     def test_connection(self) -> bool:
         try:
@@ -40,9 +43,10 @@ class DBConnector:
         return [{"name": c["name"], "type": str(c["type"])} for c in columns]
 
     def extract_table_data(self, table_name: str, limit: int = 1000) -> list[str]:
+        quoted = self.engine.dialect.identifier_preparer.quote(table_name)
         with self.engine.connect() as conn:
             result = conn.execute(
-                text(f"SELECT * FROM {table_name} LIMIT :limit"),
+                text(f"SELECT * FROM {quoted} LIMIT :limit"),
                 {"limit": limit},
             )
             columns = list(result.keys())
@@ -55,8 +59,12 @@ class DBConnector:
         return chunks
 
     def extract_all_tables(self, tables: list[str] | None = None, limit: int = 1000) -> list[str]:
+        existing = set(self.get_tables())
         if tables is None:
-            tables = self.get_tables()
+            tables = list(existing)
+        unknown = [t for t in tables if t not in existing]
+        if unknown:
+            raise ValueError(f"Tablo bulunamadı: {', '.join(unknown)}")
         all_chunks = []
         for table in tables:
             schema = self.get_table_schema(table)

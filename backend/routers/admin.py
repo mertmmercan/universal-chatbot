@@ -1,9 +1,13 @@
 import json
+import os
+import shutil
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, delete
 
-from database.db import get_session, Bot, DataSource
+from auth import require_admin
+from config import settings
+from database.db import get_session, Bot, DataSource, ChatHistory
 from models.schemas import BotCreate, BotUpdate, BotResponse, DBConnectionCreate
 from services.sector_templates import get_template, SECTOR_TEMPLATES
 from services.rag_service import RAGService
@@ -11,7 +15,7 @@ from services.db_connector import DBConnector
 from services.ollama_service import OllamaService
 from services.model_config import get_all_tiers, get_recommended_model
 
-router = APIRouter(prefix="/api/admin", tags=["admin"])
+router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
 _rag_service = None
 
@@ -77,8 +81,11 @@ async def delete_bot(bot_id: str, db: AsyncSession = Depends(get_session)):
         raise HTTPException(status_code=404, detail="Bot bulunamadı")
 
     get_rag().delete_collection(bot_id)
+    await db.execute(delete(DataSource).where(DataSource.bot_id == bot_id))
+    await db.execute(delete(ChatHistory).where(ChatHistory.bot_id == bot_id))
     await db.delete(bot)
     await db.commit()
+    shutil.rmtree(os.path.join(settings.UPLOAD_DIR, bot_id), ignore_errors=True)
     return {"status": "deleted"}
 
 
@@ -108,14 +115,18 @@ async def connect_database(bot_id: str, conn_data: DBConnectionCreate, db: Async
     if not connector.test_connection():
         raise HTTPException(status_code=400, detail="Veritabanı bağlantısı başarısız")
 
-    tables = conn_data.tables or connector.get_tables()
-    chunks = connector.extract_all_tables(tables)
-    count = get_rag().add_documents(bot_id, chunks, f"db_{conn_data.database}")
+    try:
+        tables = conn_data.tables or connector.get_tables()
+        chunks = connector.extract_all_tables(tables)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    source_name = f"{conn_data.db_type.value}://{conn_data.host}/{conn_data.database}"
+    count = get_rag().add_documents(bot_id, chunks, source_name)
 
     source = DataSource(
         bot_id=bot_id,
         source_type="database",
-        name=f"{conn_data.db_type}://{conn_data.host}/{conn_data.database}",
+        name=source_name,
         config=json.dumps({"db_type": conn_data.db_type, "tables": tables}),
         chunks_count=count,
     )
@@ -140,6 +151,13 @@ async def delete_source(bot_id: str, source_id: str, db: AsyncSession = Depends(
         raise HTTPException(status_code=404, detail="Kaynak bulunamadı")
 
     get_rag().delete_source(bot_id, source.name)
+    if source.source_type == "file":
+        try:
+            path = json.loads(source.config or "{}").get("path")
+        except ValueError:
+            path = None
+        if path and os.path.isfile(path):
+            os.remove(path)
     await db.delete(source)
     await db.commit()
     return {"status": "deleted"}

@@ -1,9 +1,9 @@
 import uuid
-import asyncio
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
+from auth import require_admin
 from database.db import get_session, Bot, ChatHistory
 from models.schemas import ChatMessage, ChatResponse
 from services.ollama_service import OllamaService
@@ -44,7 +44,7 @@ async def chat(message: ChatMessage, db: AsyncSession = Depends(get_session)):
     # Get recent chat history for context
     history_result = await db.execute(
         select(ChatHistory)
-        .where(ChatHistory.session_id == session_id)
+        .where(ChatHistory.session_id == session_id, ChatHistory.bot_id == message.bot_id)
         .order_by(ChatHistory.created_at.desc())
         .limit(10)
     )
@@ -82,7 +82,7 @@ async def chat(message: ChatMessage, db: AsyncSession = Depends(get_session)):
     return ChatResponse(response=response_text, session_id=session_id, sources=sources)
 
 
-@router.get("/history/{session_id}")
+@router.get("/history/{session_id}", dependencies=[Depends(require_admin)])
 async def get_history(session_id: str, db: AsyncSession = Depends(get_session)):
     result = await db.execute(
         select(ChatHistory)

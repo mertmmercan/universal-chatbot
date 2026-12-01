@@ -22,7 +22,7 @@ services:
     environment:
       - OLLAMA_BASE_URL=http://ollama:11434
       - OLLAMA_MODEL=qwen2.5:7b
-      - SECRET_KEY=change-this-secret-key
+      - ADMIN_TOKEN=${ADMIN_TOKEN:?ADMIN_TOKEN ayarlayın (ör. .env dosyasında)}
     volumes:
       - chatbot_uploads:/app/uploads
       - chatbot_db:/app/database

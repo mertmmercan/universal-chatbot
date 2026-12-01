@@ -45,16 +45,18 @@ class RAGService:
         self._conn.commit()
         return len(documents)
 
+    @staticmethod
+    def _terms(query_text: str) -> list[str]:
+        words = [w.strip(".,;:!?()[]{}'\"*-").lower() for w in query_text.split()]
+        # Turkish is agglutinative: "siparişim" must match "siparişlerde", so long words become 5-char prefixes.
+        return list(dict.fromkeys(w[:5] if len(w) > 5 else w for w in words if len(w) >= 3))
+
     def query(self, bot_id: str, query_text: str, n_results: int = 5) -> list[dict]:
-        clean = query_text.replace('"', ' ').strip()
-        if not clean:
+        terms = self._terms(query_text)
+        if not terms:
             return []
 
-        terms = clean.split()
-        fts_query = " OR ".join(f'"{t}"' for t in terms if t)
-        if not fts_query:
-            return []
-
+        fts_query = " OR ".join(f'"{t}"*' for t in terms)
         rows = self._conn.execute(
             "SELECT d.content, d.source, bm25(documents_fts) AS rank "
             "FROM documents_fts f "
@@ -74,9 +76,10 @@ class RAGService:
                 (bot_id, *[f"%{t}%" for t in terms], n_results),
             ).fetchall()
 
+        best = rows[0][2] if rows else 0
         results = []
         for content, source, rank in rows:
-            score = max(0.0, min(1.0, 1.0 + rank)) if rank < 0 else 0.5
+            score = rank / best if best < 0 else 0.5
             results.append({"content": content, "source": source, "relevance": score})
         return results
 

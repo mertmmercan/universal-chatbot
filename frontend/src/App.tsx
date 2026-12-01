@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Routes, Route, Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  Bot, MessageSquare, Home, ChevronLeft, ChevronRight,
-  LayoutDashboard, PlusCircle, Sparkles
+  Bot, ChevronLeft, ChevronRight, LayoutDashboard, PlusCircle, Sparkles, LogOut
 } from "lucide-react";
+import { auth } from "./api";
+import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import BotList from "./pages/BotList";
 import BotEdit from "./pages/BotEdit";
@@ -21,6 +22,15 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
+  const [loggedIn, setLoggedIn] = useState(() => !!auth.getToken());
+
+  useEffect(() => {
+    const sync = () => setLoggedIn(!!auth.getToken());
+    window.addEventListener("auth-change", sync);
+    return () => window.removeEventListener("auth-change", sync);
+  }, []);
+
+  if (!loggedIn) return <Login onLogin={() => setLoggedIn(true)} />;
 
   const isActive = (path: string) => {
     if (path === "/") return location.pathname === "/";
@@ -77,7 +87,15 @@ export default function App() {
           </div>
         )}
 
-        <div className="p-3 border-t border-white/10">
+        <div className="p-3 border-t border-white/10 space-y-1">
+          <button
+            onClick={auth.logout}
+            title={collapsed ? "Çıkış Yap" : undefined}
+            className="w-full flex items-center justify-center gap-2 py-2 text-slate-500 hover:text-red-300 rounded-lg hover:bg-white/5 transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            {!collapsed && <span className="text-xs">Çıkış Yap</span>}
+          </button>
           <button
             onClick={() => setCollapsed(!collapsed)}
             className="w-full flex items-center justify-center gap-2 py-2 text-slate-500 hover:text-slate-300 rounded-lg hover:bg-white/5 transition-colors"

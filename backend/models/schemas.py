@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from datetime import datetime
 from enum import Enum
 
@@ -23,9 +23,9 @@ class DBType(str, Enum):
 
 
 class ChatMessage(BaseModel):
-    message: str
-    bot_id: str
-    session_id: str | None = None
+    message: str = Field(min_length=1, max_length=2000)
+    bot_id: str = Field(max_length=36)
+    session_id: str | None = Field(default=None, max_length=36)
 
 
 class ChatResponse(BaseModel):

@@ -1,10 +1,29 @@
 const BASE = "/api";
+const TOKEN_KEY = "admin_token";
+
+export const auth = {
+  getToken: () => localStorage.getItem(TOKEN_KEY),
+  setToken: (token: string) => localStorage.setItem(TOKEN_KEY, token),
+  logout: () => {
+    localStorage.removeItem(TOKEN_KEY);
+    window.dispatchEvent(new Event("auth-change"));
+  },
+};
+
+function authHeaders(): Record<string, string> {
+  const token = auth.getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 async function request(url: string, options?: RequestInit) {
   const res = await fetch(`${BASE}${url}`, {
-    headers: { "Content-Type": "application/json" },
     ...options,
+    headers: { "Content-Type": "application/json", ...authHeaders() },
   });
+  if (res.status === 401) {
+    auth.logout();
+    throw new Error("Oturum geçersiz, tekrar giriş yapın");
+  }
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: "Bir hata oluştu" }));
     throw new Error(err.detail || "Bir hata oluştu");
@@ -32,11 +51,18 @@ export const api = {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("bot_id", botId);
-    return fetch(`${BASE}/upload/`, { method: "POST", body: formData }).then(r => {
-      if (!r.ok) throw new Error("Upload failed");
+    return fetch(`${BASE}/upload/`, { method: "POST", body: formData, headers: authHeaders() }).then(async (r) => {
+      if (r.status === 401) auth.logout();
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}));
+        throw new Error(err.detail || "Dosya yüklenemedi");
+      }
       return r.json();
     });
   },
+
+  verifyToken: (token: string) =>
+    fetch(`${BASE}/admin/ollama/health`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.ok),
 
   // DB Connect
   connectDB: (botId: string, data: any) => request(`/admin/bots/${botId}/db-connect`, { method: "POST", body: JSON.stringify(data) }),
