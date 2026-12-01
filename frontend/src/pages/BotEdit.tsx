@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { Database, MessageSquare, Code, Save } from "lucide-react";
+import {
+  Database, MessageSquare, Code, Save, ArrowLeft,
+  CheckCircle, Settings, Cpu, Palette
+} from "lucide-react";
 import { api } from "../api";
 
 export default function BotEdit() {
@@ -9,6 +12,7 @@ export default function BotEdit() {
   const [models, setModels] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [activeTab, setActiveTab] = useState<"general" | "prompt" | "model">("general");
 
   useEffect(() => {
     if (id) {
@@ -31,7 +35,7 @@ export default function BotEdit() {
       });
       setBot(updated);
       setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
+      setTimeout(() => setSaved(false), 2500);
     } catch (err: any) {
       alert(err.message);
     } finally {
@@ -39,83 +43,182 @@ export default function BotEdit() {
     }
   }
 
-  if (!bot) return <div className="text-slate-500">Yükleniyor...</div>;
+  if (!bot) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin w-8 h-8 border-3 border-indigo-200 border-t-indigo-600 rounded-full" />
+      </div>
+    );
+  }
+
+  const tabs = [
+    { key: "general" as const, label: "Genel", icon: Settings },
+    { key: "prompt" as const, label: "Sistem Promptu", icon: MessageSquare },
+    { key: "model" as const, label: "Model & Renk", icon: Cpu },
+  ];
 
   return (
-    <div className="max-w-3xl">
-      <div className="flex justify-between items-center mb-8">
-        <div>
-          <h2 className="text-3xl font-bold text-slate-800">{bot.name}</h2>
-          <p className="text-slate-500 capitalize">{bot.sector} sektörü</p>
+    <div className="max-w-4xl mx-auto animate-fade-in">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+        <div className="flex items-center gap-4">
+          <Link to="/bots" className="p-2.5 hover:bg-white rounded-xl transition-colors">
+            <ArrowLeft className="w-5 h-5 text-slate-600" />
+          </Link>
+          <div className="flex items-center gap-3">
+            <div
+              className="w-11 h-11 rounded-xl flex items-center justify-center text-white font-bold shadow-sm"
+              style={{ background: `linear-gradient(135deg, ${bot.primary_color}, ${bot.primary_color}cc)` }}
+            >
+              {bot.name[0]}
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-slate-800">{bot.name}</h2>
+              <p className="text-xs text-slate-500 capitalize">{bot.sector} sektörü</p>
+            </div>
+          </div>
         </div>
+
         <div className="flex gap-2">
-          <Link to={`/bots/${id}/data`} className="flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200">
-            <Database className="w-4 h-4" /> Veri Kaynakları
+          <Link to={`/bots/${id}/data`} className="flex items-center gap-1.5 px-3.5 py-2 bg-white text-slate-600 rounded-xl text-xs font-medium hover:bg-slate-50 border border-slate-200 transition-colors">
+            <Database className="w-3.5 h-3.5" /> Veri
           </Link>
-          <Link to={`/bots/${id}/preview`} className="flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200">
-            <MessageSquare className="w-4 h-4" /> Önizleme
+          <Link to={`/bots/${id}/chat`} className="flex items-center gap-1.5 px-3.5 py-2 bg-white text-slate-600 rounded-xl text-xs font-medium hover:bg-slate-50 border border-slate-200 transition-colors">
+            <MessageSquare className="w-3.5 h-3.5" /> Test
           </Link>
-          <Link to={`/bots/${id}/embed`} className="flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200">
-            <Code className="w-4 h-4" /> Embed
+          <Link to={`/bots/${id}/embed`} className="flex items-center gap-1.5 px-3.5 py-2 bg-white text-slate-600 rounded-xl text-xs font-medium hover:bg-slate-50 border border-slate-200 transition-colors">
+            <Code className="w-3.5 h-3.5" /> Embed
           </Link>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-8 space-y-6">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-2">Bot Adı</label>
-          <input type="text" value={bot.name} onChange={(e) => setBot({ ...bot, name: e.target.value })}
-            className="w-full border border-slate-300 rounded-lg px-4 py-2.5 outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
+      {/* Tabs */}
+      <div className="flex gap-1 p-1 bg-white rounded-xl border border-slate-200/80 shadow-sm mb-6">
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            onClick={() => setActiveTab(tab.key)}
+            className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
+              activeTab === tab.key
+                ? "bg-indigo-50 text-indigo-700 shadow-sm"
+                : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            <tab.icon className="w-4 h-4" />
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-2">Karşılama Mesajı</label>
-          <input type="text" value={bot.welcome_message} onChange={(e) => setBot({ ...bot, welcome_message: e.target.value })}
-            className="w-full border border-slate-300 rounded-lg px-4 py-2.5 outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-2">Sistem Promptu</label>
-          <textarea value={bot.system_prompt} onChange={(e) => setBot({ ...bot, system_prompt: e.target.value })}
-            rows={8} className="w-full border border-slate-300 rounded-lg px-4 py-2.5 outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-
-        <div className="grid grid-cols-3 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Ollama Model</label>
-            <select value={bot.ollama_model} onChange={(e) => setBot({ ...bot, ollama_model: e.target.value })}
-              className="w-full border border-slate-300 rounded-lg px-4 py-2.5">
-              <option value={bot.ollama_model}>{bot.ollama_model}</option>
-              {models.filter((m: any) => m.name !== bot.ollama_model).map((m: any) => (
-                <option key={m.name} value={m.name}>{m.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Ana Renk</label>
-            <div className="flex gap-2">
-              <input type="color" value={bot.primary_color} onChange={(e) => setBot({ ...bot, primary_color: e.target.value })}
-                className="w-12 h-10 rounded cursor-pointer border border-slate-300" />
-              <input type="text" value={bot.primary_color} onChange={(e) => setBot({ ...bot, primary_color: e.target.value })}
-                className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono" />
+      {/* Content */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-5 animate-slide-up">
+        {activeTab === "general" && (
+          <>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Bot Adı</label>
+              <input
+                type="text"
+                value={bot.name}
+                onChange={(e) => setBot({ ...bot, name: e.target.value })}
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm"
+              />
             </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Dil</label>
-            <select value={bot.language} onChange={(e) => setBot({ ...bot, language: e.target.value })}
-              className="w-full border border-slate-300 rounded-lg px-4 py-2.5">
-              <option value="tr">Türkçe</option>
-              <option value="en">English</option>
-              <option value="de">Deutsch</option>
-              <option value="fr">Français</option>
-            </select>
-          </div>
-        </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Karşılama Mesajı</label>
+              <input
+                type="text"
+                value={bot.welcome_message}
+                onChange={(e) => setBot({ ...bot, welcome_message: e.target.value })}
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Dil</label>
+              <select
+                value={bot.language}
+                onChange={(e) => setBot({ ...bot, language: e.target.value })}
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+              >
+                <option value="tr">🇹🇷 Türkçe</option>
+                <option value="en">🇬🇧 English</option>
+                <option value="de">🇩🇪 Deutsch</option>
+                <option value="fr">🇫🇷 Français</option>
+              </select>
+            </div>
+          </>
+        )}
 
-        <button onClick={handleSave} disabled={saving}
-          className="flex items-center gap-2 bg-indigo-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors">
-          <Save className="w-5 h-5" />
-          {saving ? "Kaydediliyor..." : saved ? "Kaydedildi!" : "Kaydet"}
+        {activeTab === "prompt" && (
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Sistem Promptu</label>
+            <p className="text-xs text-slate-400 mb-3">Bot'un davranışını ve kişiliğini belirler</p>
+            <textarea
+              value={bot.system_prompt}
+              onChange={(e) => setBot({ ...bot, system_prompt: e.target.value })}
+              rows={14}
+              className="w-full border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm font-mono leading-relaxed resize-none"
+            />
+          </div>
+        )}
+
+        {activeTab === "model" && (
+          <>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Ollama Model</label>
+              <p className="text-xs text-slate-400 mb-3">Daha güçlü model = daha iyi yanıt kalitesi, ancak daha yavaş</p>
+              <select
+                value={bot.ollama_model}
+                onChange={(e) => setBot({ ...bot, ollama_model: e.target.value })}
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+              >
+                <option value={bot.ollama_model}>{bot.ollama_model}</option>
+                {models
+                  .filter((m: any) => m.name !== bot.ollama_model)
+                  .map((m: any) => (
+                    <option key={m.name} value={m.name}>{m.name}</option>
+                  ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Ana Renk</label>
+              <div className="flex gap-3 items-center">
+                <input
+                  type="color"
+                  value={bot.primary_color}
+                  onChange={(e) => setBot({ ...bot, primary_color: e.target.value })}
+                  className="w-14 h-12 rounded-xl cursor-pointer border border-slate-200"
+                />
+                <input
+                  type="text"
+                  value={bot.primary_color}
+                  onChange={(e) => setBot({ ...bot, primary_color: e.target.value })}
+                  className="w-32 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+                />
+                <div className="flex-1 h-12 rounded-xl shadow-inner" style={{ background: `linear-gradient(135deg, ${bot.primary_color}, ${bot.primary_color}99)` }} />
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Save Button */}
+      <div className="mt-5 flex justify-end">
+        <button
+          onClick={handleSave}
+          disabled={saving}
+          className={`flex items-center gap-2 px-6 py-3 rounded-xl font-medium text-sm transition-all duration-200 ${
+            saved
+              ? "bg-emerald-500 text-white shadow-lg shadow-emerald-500/25"
+              : "bg-gradient-to-r from-indigo-600 to-indigo-500 text-white hover:shadow-lg hover:shadow-indigo-500/25 disabled:opacity-50"
+          }`}
+        >
+          {saved ? (
+            <><CheckCircle className="w-4 h-4" /> Kaydedildi!</>
+          ) : saving ? (
+            <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Kaydediliyor...</>
+          ) : (
+            <><Save className="w-4 h-4" /> Değişiklikleri Kaydet</>
+          )}
         </button>
       </div>
     </div>
